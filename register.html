@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html>
+    <head>
+        <title>BookStack Register</title>
+        <link rel="stylesheet" href="style.css">
+    </head>
+    <body>
+        <h1 style="font-family:'Blackadder Script'; letter-spacing:8px;"> BOOKSTACK</h1>
+        <i style="font-family:'Times new Roman';">RESERVE &#8226 RETRIEVE &#8226 RETURN</i><br>
+        <div id="registerBox">
+            <h2>Register</h2>
+            <input type="text" id="username" placeholder="Enter username"><br><br>
+            <input type="password" id="password" placeholder="Enter the password"><br><br>
+            <input type="password" id="confirmPassword" placeholder="Confirm Password"><br><br>
+            <button onclick="register()">Register</button>
+            <p id="error" style="color:red;"></p>
+            <p>Already have an account? <a href="/login-page">Login here</a></p>
+        </div>
+        <script>
+            async function register() {
+                let username = document.getElementById("username").value;
+                let password = document.getElementById("password").value;
+                let confirmPassword = document.getElementById("confirmPassword").value;
+
+                if(username === "" || password === ""){
+                    document.getElementById("error").textContent = "Please fill all fields";
+                    return;
+                }
+                if(password!== confirmPassword){
+                    document.getElementById("error").textContent = "Password do not match";
+                    return;
+                }
+                let response = await fetch("/register",{
+                    method: "POST",
+                    headers: {"content-Type": "application/json"},
+                    body: JSON.stringify({username:username,password:password})
+                });
+                let data = await response.json();
+                if(data.message === "success"){
+                    alert("Registration completed successful! Please login");
+                    window.location.href = "/login-page";
+                }else if (data.message === "exist"){
+                    document.getElementById("error").textContent = "username already exists";
+                }else{
+                    document.getElementById("error").textContent = "Registration failed";
+                }               
+            }
+        </script>
+    </body>
+</html>

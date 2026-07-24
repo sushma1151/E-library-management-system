@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html>
+    <head>
+        <title>E Library Management System</title>
+        <link rel="stylesheet" href="style.css">
+    </head>
+    <body>
+        <h1 style="font-family:'Blackadder Script'; letter-spacing:8px;"> BOOKSTACK</h1>
+        <i style="font-family:'Times new Roman';">RESERVE &#8226 RETRIEVE &#8226 RETURN</i><br>
+        <h3> Total Books:<span id="count">0</span></h3>
+        <input type="text" id="search"
+        placeholder="Search Books...." onkeyup="searchBook()">
+        <div style="display:flex; gap:20px; padding: 0 20 px; max-width: 1100px;margin: 0 auto;">
+            <div style="flex: 2;">
+                <ul id="bookList"></ul>
+            </div>
+            <div style="flex: 1.2; background: white; border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.08);align-self: flex-start; margin-right: 15px;">
+                <h3 style="color:#1a1a2e; border-bottom: 2px solid #e94560; padding-bottom: 10px;">Quotes</h3>
+                <div style="text-align: center;padding: 20px 10px; margin: 15px 0; background: #faf9f6; border-radius: 10px;">
+                    <p id="quoteText" style="font-family: georgia, serif; font-style: italic; font-size: 18px; color: #333; line-height: 1.5;">Loading....</p>
+                    <p id="quoteAttribution" style="margin-top: 12px; font-size: 13px; color: #888; font-weight: bold;"></p>
+                </div>
+            </div>
+
+            <div style="flex: 1; background: white; border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); align-self: flex-start;">
+                <h3 style="color: #1a1a2e; border-bottom: 2px solid #e94560; padding-bottom: 10px;">Reviews</h3>
+                <div id="allReviewsList"></div>
+            </div>
+        </div>
+         <div style="text-align: center; margin: 40px 0 30px 0;">
+            <a href="/logout" class="btn-logout">Logout</a></div>
+        <script>
+            let borrowedBooks = [];
+
+            async function loadBook(){
+                let res1 = await fetch("/myborrow");
+                borrowedBooks = await res1.json();
+
+                let response = await fetch("/books");
+                let data = await response.json();
+                document.getElementById("count").textContent = data.length;
+                let list = document.getElementById("bookList");
+                list.innerHTML = "";
+                if (data.length === 0){
+                    list.innerHTML = "<p>No books available</p>";
+                    return;
+                }
+                data.forEach(function(book){
+                    let li = document.createElement("li");
+                    let name = book.book_name;
+                    let author = book.author;
+                    let category = book.category;
+                    li.innerHTML = "<div class='book-info'><b class='book-title'>" + book.book_name + "</b><span class='book-meta'>" + book.author + " | " + book.category +  "</span></div>";
+                    
+                        if(borrowedBooks.includes(book.book_id)){
+                            let returnBtn=document.createElement("button");
+                            returnBtn.textContent="Return";
+                            returnBtn.style.backgroundColor="#60a5fa";
+                            returnBtn.style.color="White";
+                            returnBtn.style.border="none";
+                            returnBtn.style.padding="5px 10px";
+                            returnBtn.style.marginLeft="10px";
+                            returnBtn.onclick=async function(){
+                                await fetch("/return",{
+                                    method:"POST",
+                                    headers:{"content-Type": "application/json"},
+                                    body: JSON.stringify({book_id:book.book_id})
+                                });
+                                alert("Book returned Successfully");
+                                await loadBook();
+                            };
+                            li.appendChild(returnBtn);
+                            let reviewBtn=document.createElement("button");
+                            reviewBtn.textContent="Review";
+                            reviewBtn.style.backgroundColor="#e94560";
+                            reviewBtn.style.color="white";
+                            reviewBtn.style.border="none";
+                            reviewBtn.style.padding="5px 10px";
+                            reviewBtn.style.marginLeft="10px";
+                            reviewBtn.style.borderRadius="8px";
+                            reviewBtn.onclick=async function () {
+                                let stars=prompt("Rate:","5");
+                                if(!stars)return;
+                                let para=prompt("Write a review:");
+                                if(!para)return;
+                                await fetch("/add_review",{
+                                    method:"POST",
+                                    headers:{"Content-Type":"application/json"},
+                                    body: JSON.stringify({book_id:book.book_id,review:para, rating:stars})
+                                });
+                                alert("Review Submitted")
+                                loadAllReviews();                                
+                            };
+                            li.appendChild(reviewBtn);
+                        } else {
+                            let borrowBtn=document.createElement("button");
+                            borrowBtn.textContent="Borrow";
+                            borrowBtn.style.backgroundColor="teal";
+                            borrowBtn.style.color="White";
+                            borrowBtn.style.border="none";
+                            borrowBtn.style.padding="5px 10px";
+                            borrowBtn.style.marginLeft="10px";
+                            borrowBtn.onclick=async function(){
+                                await fetch("/borrow",{
+                                    method:"POST",
+                                    headers:{"content-Type": "application/json"},
+                                    body: JSON.stringify({book_id:book.book_id})
+                                });
+                                alert("Book Borrowed Successfully");
+                                await loadBook();
+                            };
+                            li.appendChild(borrowBtn);
+
+                        }
+                        list.appendChild(li);
+                });
+            }
+            function searchBook(){
+                let input = document.getElementById("search").value.toLowerCase();
+                let books = document.querySelectorAll("#bookList li");
+                books.forEach(book =>{
+                    if(book.textContent.toLowerCase().includes(input)){
+                        book.style.display = "";
+                    } else {
+                        book.style.display="none";
+                    }
+                });
+            }
+            async function loadAllReviews() {
+                let response=await fetch("/allreviews");
+                let data = await response.json();
+                let container=document.getElementById("allReviewsList");
+                container.innerHTML="";
+                if(data.length === 0){
+                    container.innerHTML="<p style='color:#888;font-size:13px;'> No reviews yet </p>";
+                    return;
+                }
+                data.forEach(function(r){
+                    let stars="";
+                    for(let i=0;i<r.rating;i++) stars +="&#9733";
+                    let card=document.createElement("div");
+                    card.style.background="#f9f9f9";
+                    card.style.borderRadius="8px";
+                    card.style.padding="10px";
+                    card.style.marginBottom="10px";
+                    card.style.borderleft="3px solid #e94560";
+                    card.style.textAlign="left";
+                    card.innerHTML="<b style='color:#1a1a2e;font-size:13px';> Book Name: " +r.book_name+ "</b><br>" +
+                    "<span style='color:#888;font-size:11px;'>Name: " + r.username+ "</span><br>" +
+                    "<span style='color:gold;'>" + stars + "</span><br>" +
+                    "<p style='font-size:13px;color:#444;margin:5px 0 0 0;'>" + r.review + "</p>";
+                    container.appendChild(card);
+                });
+            }
+
+            async function loadQuote() {
+                let res = await fetch("/quote");
+                let data = await res.json();
+                document.getElementById("quoteText").textContent = data.quote_text? "\u201c" + data.quote_text + "\u201D" : "No quote posted yet.";
+                document.getElementById("quoteAttribution").textContent = data.author? "\u2014" + data.author + (data.book_name?"," + data.book_name: "") : "";
+                
+            }
+            window.onload = function(){
+                loadBook();
+                loadAllReviews();
+                loadQuote();
+            } ;
+        </script>
+    </body>
+</html>
